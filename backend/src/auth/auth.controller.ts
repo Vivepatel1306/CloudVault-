@@ -11,7 +11,7 @@ import type { AuthenticatedUser } from "./types";
 @UseGuards(ThrottlerGuard)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
-
+   
   @Post("register")
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   register(@Body() input: RegisterDto) {
