@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FileKind {
+  FOLDER
+  PDF
+  DOC
+  SHEET
+  IMAGE
+  VIDEO
+  ZIP
+  TEXT
+}
+
+enum SharePermission {
+  VIEWER
+  EDITOR
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  entries      DriveEntry[] @relation("EntryOwner")
+  shares       FileShare[]  @relation("ShareCreator")
+  shareLinks   ShareLink[]  @relation("LinkCreator")
+
+  @@map("users")
+}
+
+model DriveEntry {
+  id           String       @id @default(cuid())
+  name         String
+  kind         FileKind
+  size         BigInt       @default(0)
+  expectedSize BigInt?
+  mimeType     String?
+  storageKey   String?      @unique
+  description  String?
+  isStarred    Boolean      @default(false)
+  trashedAt    DateTime?
+  ownerId      String
+  parentId     String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  owner        User         @relation("EntryOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  parent       DriveEntry?  @relation("FolderContents", fields: [parentId], references: [id], onDelete: SetNull)
+  children     DriveEntry[] @relation("FolderContents")
+  shares       FileShare[]
+  shareLinks   ShareLink[]
+
+  @@index([ownerId, parentId, trashedAt])
+  @@index([ownerId, isStarred])
+  @@index([ownerId, updatedAt])
+  @@map("drive_entries")
+}
+
+model FileShare {
+  id          String          @id @default(cuid())
+  entryId     String
+  email       String
+  permission  SharePermission @default(VIEWER)
+  createdById String
+  createdAt   DateTime        @default(now())
+  entry       DriveEntry      @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  createdBy   User            @relation("ShareCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([entryId, email])
+  @@index([email])
+  @@map("file_shares")
+}
+
+model ShareLink {
+  id          String          @id @default(cuid())
+  entryId     String
+  tokenHash   String          @unique
+  permission  SharePermission @default(VIEWER)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String
+  createdAt   DateTime        @default(now())
+  entry       DriveEntry      @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  createdBy   User            @relation("LinkCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([entryId, revokedAt])
+  @@map("share_links")
+}
